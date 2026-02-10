@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Motion Pro</title>
+    <link rel="config" href="config.json">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #eef2f7;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --accent-color: #007bff;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --accent-color: #3700b3;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: var(--bg-color); color: var(--text-color); transition: 0.3s; }
+        .container { max-width: 900px; margin: auto; }
+        .card { background: var(--card-bg); padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 20px; }
+        .stat-item { padding: 15px; border-radius: 10px; text-align: center; color: white; font-weight: bold; }
+
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #444; border-radius: 6px; box-sizing: border-box; background: var(--card-bg); color: var(--text-color); }
+        button { border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 5px; }
+        .btn-main { background: #28a745; color: white; width: 100%; font-size: 1.1rem; }
+        .btn-theme { background: var(--text-color); color: var(--bg-color); padding: 5px 15px; }
+        
+        .chart-container { position: relative; height: 250px; width: 100%; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-flex">
+        <h2>Motion Analyzer</h2>
+        <button class="btn-theme" onclick="toggleTheme()">Toggle Dark Mode</button>
+    </div>
+
+    <div class="card">
+        <label>Time Points:</label>
+        <input type="text" id="timeInput" value="0, 2, 4, 6, 8, 10">
+        <label>Velocity (m/s):</label>
+        <input type="text" id="velInput" value="0, 8, 15, 15, 5, 0">
+        <button class="btn-main" onclick="analyzeMotion()">Calculate & Plot</button>
+    </div>
+
+    <div class="stats-grid">
+        <div id="sBox" class="stat-item" style="background: #007bff;">Disp: 0m</div>
+        <div id="distBox" class="stat-item" style="background: #6f42c1;">Dist: 0m</div>
+        <div id="aBox" class="stat-item" style="background: #fd7e14;">Max A: 0m/s²</div>
+    </div>
+
+    <div class="card"><h3>Displacement (m)</h3><div class="chart-container"><canvas id="sChart"></canvas></div></div>
+    <div class="card"><h3>Velocity (m/s)</h3><div class="chart-container"><canvas id="vChart"></canvas></div></div>
+    <div class="card"><h3>Acceleration (m/s²)</h3><div class="chart-container"><canvas id="aChart"></canvas></div></div>
+</div>
+
+<script>
+    let charts = {};
+    let isDark = false;
+
+    function toggleTheme() {
+        isDark = !isDark;
+        document.body.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        analyzeMotion(); // Redraw charts with new theme colors
+    }
+
+    function analyzeMotion() {
+        const t = document.getElementById('timeInput').value.split(',').map(Number);
+        const v = document.getElementById('velInput').value.split(',').map(Number);
+        let s = [0], a = [0], totalDist = 0, maxA = 0;
+
+        for (let i = 1; i < t.length; i++) {
+            let dt = t[i] - t[i-1], dv = v[i] - v[i-1];
+            let stepS = ((v[i] + v[i-1]) / 2) * dt;
+            s.push(Number((s[i-1] + stepS).toFixed(2)));
+            totalDist += Math.abs(stepS);
+            let curA = dv / dt;
+            a.push(Number(curA.toFixed(2)));
+            if (Math.abs(curA) > Math.abs(maxA)) maxA = curA;
+        }
+
+        document.getElementById('sBox').innerText = "Disp: " + s[s.length-1] + "m";
+        document.getElementById('distBox').innerText = "Dist: " + totalDist.toFixed(2) + "m";
+        document.getElementById('aBox').innerText = "Max A: " + maxA.toFixed(2) + "m/s²";
+
+        render('sChart', 'Displacement', t, s, '#007bff');
+        render('vChart', 'Velocity', t, v, '#6f42c1');
+        render('aChart', 'Acceleration', t, a, '#fd7e14');
+    }
+
+    function render(id, label, x, y, color) {
+        const ctx = document.getElementById(id).getContext('2d');
+        if (charts[id]) charts[id].destroy();
+        
+        const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+        const textColor = isDark ? '#e0e0e0' : '#333';
+
+        charts[id] = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: x,
+                datasets: [{ label: label, data: y, borderColor: color, backgroundColor: color+'22', fill: true, tension: 0.3 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                    y: { ticks: { color: textColor }, grid: { color: gridColor } }
+                },
+                plugins: { legend: { labels: { color: textColor } } }
+            }
+        });
+    }
+
+    window.onload = analyzeMotion;
+</script>
+</body>
+</html>
